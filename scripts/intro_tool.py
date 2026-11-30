@@ -24,8 +24,10 @@ DOI_VALID_RE = re.compile(r"^10\.\d{4,9}/[-._;()/:A-Za-z0-9]+$")
 BRACKET_CITE_RE = re.compile(r"\[\s*(\d+(?:\s*[,–\-−]\s*\d+)*)\s*\]")
 LATEX_CITE_RE = re.compile(r"\\cite[a-zA-Z]*\{([^}]+)\}")
 HYPE_OPENER_RE = re.compile(
-    r"(近年来.{0,12}(?:受到|引起)广泛关注|随着.{0,16}(?:迅速|快速|蓬勃)发展|"
-    r"\b(?:in recent years|recently|nowadays),?\s+(?:it has|there has been|much attention|widespread attention|attracted)\b)",
+    r"(近年来[^。]{0,40}(?:受到|引起|引发)[^。]{0,12}关注"
+    r"|随着[^。]{0,40}(?:快速|迅速|蓬勃)[^。]{0,8}发展"
+    r"|\b(?:in recent years|recently|nowadays)\b[^.]{0,90}"
+    r"\b(?:attracted|drawn|received|widespread attention|much attention|growing attention|significant attention)\b)",
     re.I,
 )
 
@@ -222,7 +224,7 @@ def run_checks(draft: dict, brief: dict | None = None) -> dict:
     if not contribs:
         warnings.append({"code": "missing_contributions", "detail": "contributions[] is empty; list verifiable contributions aligned with methods/results"})
 
-    # Check references & citations grounding
+    # Check references, citations, group cited_keys & contribution grounding
     ref_ids = set()
     for idx, r in enumerate(refs, 1):
         rid = str(r.get("ref_id") or r.get("key") or r.get("id") or idx)
@@ -230,17 +232,26 @@ def run_checks(draft: dict, brief: dict | None = None) -> dict:
         ref_ids.add(str(idx))
         doi = (r.get("doi") or "").strip()
         if doi and not DOI_VALID_RE.match(doi):
-            errors.append({"code": "fabricated_doi", "ref_id": rid, "doi": doi, "detail": f"Malformed DOI '{doi}' in reference {rid}"})
+            errors.append({"code": "malformed_doi", "ref_id": rid, "doi": doi, "detail": f"Malformed DOI '{doi}' in reference {rid}"})
 
     combined_prose = f"{intro}\n{rel}\n{gap}"
     cited_nums = expand_bracket_nums(combined_prose)
     cited_keys = extract_latex_keys(combined_prose)
     for n in sorted(set(cited_nums)):
-        if refs and str(n) not in ref_ids and n > len(refs):
-            errors.append({"code": "dangling_citation", "citation": f"[{n}]", "detail": f"In-text citation [{n}] exceeds references count ({len(refs)})"})
+        if str(n) not in ref_ids and n > len(refs):
+            errors.append({"code": "dangling_citation", "citation": f"[{n}]", "detail": f"In-text citation [{n}] missing from references[] (count={len(refs)})"})
     for k in sorted(set(cited_keys)):
-        if refs and k not in ref_ids:
+        if k not in ref_ids:
             errors.append({"code": "dangling_citation", "citation": f"\\cite{{{k}}}", "detail": f"LaTeX citation key '{k}' missing from references[]"})
+    for gi, grp in enumerate(groups):
+        if isinstance(grp, dict):
+            for ck in grp.get("cited_keys") or []:
+                if str(ck).strip() and str(ck).strip() not in ref_ids:
+                    errors.append({"code": "dangling_citation", "group_index": gi, "citation": str(ck), "detail": f"literature_groups[{gi}] cites unknown key '{ck}'"})
+
+    for ci, c in enumerate(contribs):
+        if isinstance(c, dict) and not (c.get("grounded_in") or "").strip():
+            errors.append({"code": "missing_contribution_grounding", "contribution_id": c.get("id", f"C{ci+1}"), "detail": f"contributions[{ci}] missing grounded_in source/method reference"})
 
     if not evs and (intro or rel):
         errors.append({"code": "empty_evidence", "detail": "evidence[] is empty; ground claims in source facts or mark as author_judgment"})
@@ -296,19 +307,31 @@ def render_markdown(res: dict) -> str:
         lines.extend(["", "## References", ""])
         for idx, r in enumerate(res["references"], 1):
             auths = ", ".join(r.get("authors") or []) or "Unknown"
-            doi = f" DOI: {r['doi']}." if r.get("doi") else "."
-            lines.append(f"[{idx}] {auths}. {r.get('title', '')}. {r.get('venue', '')}, {r.get('year', 'n.d.')}{doi}")
+            title_r = (r.get("title") or "").strip().rstrip(".")
+            venue_r = (r.get("venue") or "").strip()
+            year_r = str(r.get("year") or "n.d.").strip()
+            vy = f"{venue_r}, {year_r}" if venue_r else year_r
+            doi = f" DOI: {r['doi']}." if r.get("doi") else ""
+            lines.append(f"[{idx}] {auths}. {title_r}. {vy}.{doi}")
     return "\n".join(lines).strip() + "\n"
+
+
+CONF_KW_RE = re.compile(r"\b(conference|proceedings|symposium|workshop|naacl|acl|emnlp|neurips|icml|iclr|cvpr|aaai|ijcai)\b", re.I)
 
 
 def render_bibtex(refs: list[dict]) -> str:
     blocks = []
     for idx, r in enumerate(refs, 1):
         key = r.get("ref_id") or r.get("key") or f"ref{idx}"
+        venue = r.get("venue") or ""
+        etype = (r.get("entry_type") or "").lower()
+        if not etype:
+            etype = "inproceedings" if CONF_KW_RE.search(venue) else "article"
         auths = " and ".join(r.get("authors") or ["Unknown"])
-        lines = [f"@article{{{key},", f"  author = {{{auths}}},", f"  title = {{{r.get('title', '')}}},"]
-        if r.get("venue"):
-            lines.append(f"  journal = {{{r['venue']}}},")
+        lines = [f"@{etype}{{{key},", f"  author = {{{auths}}},", f"  title = {{{r.get('title', '')}}},"]
+        if venue:
+            fld = "booktitle" if etype == "inproceedings" else "journal"
+            lines.append(f"  {fld} = {{{venue}}},")
         if r.get("year"):
             lines.append(f"  year = {{{r['year']}}},")
         if r.get("doi"):
@@ -344,10 +367,16 @@ def cmd_finalize(case_path: str, draft_path: str | None, qa_path: str | None, st
     warns = (qa or {}).get("warnings") or []
     checks = [
         {"name": "sections_drafted", "status": "skipped" if blocked_status else ("pass" if has_prose else "fail")},
-        {"name": "citations_and_doi_grounded", "status": "skipped" if blocked_status else ("fail" if any(e.get("code") in ("dangling_citation", "fabricated_doi") for e in errs) else "pass")},
-        {"name": "evidence_attributed", "status": "skipped" if blocked_status else ("fail" if any(e.get("code") == "empty_evidence" for e in errs) else "pass")},
+        {"name": "citations_and_doi_grounded", "status": "skipped" if blocked_status else ("fail" if any(e.get("code") in ("dangling_citation", "malformed_doi") for e in errs) else "pass")},
+        {"name": "contributions_and_evidence_attributed", "status": "skipped" if blocked_status else ("fail" if any(e.get("code") in ("empty_evidence", "missing_contribution_grounding") for e in errs) else "pass")},
         {"name": "rhetoric_and_grouping", "status": "skipped" if blocked_status else ("warn" if warns else "pass")},
         {"name": "zero_placeholders", "status": "fail" if any(e.get("code") == "placeholder_found" for e in errs) else "pass"},
+    ]
+
+    artifacts = [
+        {"name": os.path.basename(out_path), "path": os.path.basename(out_path), "format": "json"},
+        {"name": "intro_and_related_work.md", "path": "intro_and_related_work.md", "format": "markdown"},
+        {"name": "references.bib", "path": "references.bib", "format": "bibtex"},
     ]
 
     res = {
@@ -369,6 +398,7 @@ def cmd_finalize(case_path: str, draft_path: str | None, qa_path: str | None, st
         "not_reported": draft.get("not_reported") or [],
         "uncertainty": list(draft.get("uncertainty") or []) + [w.get("detail") for w in warns if w.get("detail")],
         "conflicts": draft.get("conflicts") or [],
+        "artifacts": artifacts,
         "qa_summary": qa.get("metrics") if qa else None,
         "verification": {"checks": checks},
     }
@@ -379,7 +409,7 @@ def cmd_finalize(case_path: str, draft_path: str | None, qa_path: str | None, st
         "text": md_text,
         "draft": md_text,
         "summary": res["research_gap"] or res["status_reason"],
-        "notes": f"Drafted Introduction ({len(res['introduction'])} chars) and Related Work ({len(res['related_work'])} chars) across {len(res['literature_groups'])} group(s) with {len(res['references'])} reference(s).",
+        "notes": res["research_gap"] or "; ".join(c.get("statement", "") for c in res["contributions"] if isinstance(c, dict)) or res["status_reason"],
         "answer": md_text,
     }
     for k, t in extract_contract_fields(case).items():

@@ -76,6 +76,23 @@
   "not_reported": [],
   "uncertainty": [],
   "conflicts": [],
+  "artifacts": [
+    {
+      "name": "result.json",
+      "path": "result.json",
+      "format": "json"
+    },
+    {
+      "name": "intro_and_related_work.md",
+      "path": "intro_and_related_work.md",
+      "format": "markdown"
+    },
+    {
+      "name": "references.bib",
+      "path": "references.bib",
+      "format": "bibtex"
+    }
+  ],
   "qa_summary": {
     "intro_chars": 114,
     "related_work_chars": 161,
@@ -96,7 +113,7 @@
         "status": "pass"
       },
       {
-        "name": "evidence_attributed",
+        "name": "contributions_and_evidence_attributed",
         "status": "pass"
       },
       {
@@ -108,5 +125,6 @@
         "status": "pass"
       }
     ]
-  }
+  },
+  "notes": "Prior work evaluates clean-split accuracy in isolation and leaves post-hoc calibration under feature corruption unaddressed [1,2]."
 }

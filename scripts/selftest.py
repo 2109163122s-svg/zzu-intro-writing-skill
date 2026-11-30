@@ -74,12 +74,15 @@ def main() -> int:
         qa_rep = json.loads(run(["check", "--draft", good_p, "--brief", brief_p, "--out", qa_p, "--strict"]))
         assert qa_rep["all_passed"] is True and qa_rep["error_count"] == 0
 
-        # 4-8. Hard error traps MUST fail check --strict (rc=1)
+        # 4-10. Hard error traps MUST fail check --strict (rc=1)
         for name, mut, code in [
             ("placeholder", lambda d: d.update({"research_gap": "TODO fill later"}), "placeholder_found"),
             ("empty_intro", lambda d: d.update({"introduction": ""}), "empty_section"),
             ("dangling_num", lambda d: d.update({"introduction": "Claim [99]."}), "dangling_citation"),
-            ("bad_doi", lambda d: d["references"][0].update({"doi": "not-a-doi"}), "fabricated_doi"),
+            ("empty_refs_dangling", lambda d: d.update({"references": [], "introduction": "Claim [99] and \\cite{ghost}."}), "dangling_citation"),
+            ("group_dangling", lambda d: d["literature_groups"][0].update({"cited_keys": ["ref1", "r99"]}), "dangling_citation"),
+            ("bad_doi", lambda d: d["references"][0].update({"doi": "not-a-doi"}), "malformed_doi"),
+            ("empty_grounded_in", lambda d: d["contributions"][0].update({"grounded_in": ""}), "missing_contribution_grounding"),
             ("empty_ev", lambda d: d.update({"evidence": []}), "empty_evidence"),
         ]:
             bd = copy.deepcopy(good)
@@ -89,36 +92,45 @@ def main() -> int:
             rep = json.loads(run(["check", "--draft", bp, "--strict"], expect_rc=1))
             assert any(e["code"] == code for e in rep["errors"]), (name, rep["errors"])
 
-        # 9. Soft hype_opener warning does NOT block check --strict (rc=0)
-        hype = copy.deepcopy(good)
-        hype["introduction"] = "In recent years, it has attracted widespread attention [1]."
-        hp = os.path.join(td, "hype.json")
-        json.dump(hype, open(hp, "w", encoding="utf-8"))
-        hrep = json.loads(run(["check", "--draft", hp, "--strict"], expect_rc=0))
-        assert hrep["all_passed"] is True and any(w["code"] == "hype_opener_detected" for w in hrep["warnings"])
+        # 11. Soft hype_opener warning triggers on BOTH English & Chinese boilerplate without blocking check --strict (rc=0)
+        for lang, sent in [
+            ("en", "In recent years, deep learning has attracted widespread attention in medical imaging [1]."),
+            ("zh", "近年来，深度学习在医学图像分析领域受到广泛关注 [1]。"),
+        ]:
+            hype = copy.deepcopy(good)
+            hype["introduction"] = sent
+            hp = os.path.join(td, f"hype_{lang}.json")
+            json.dump(hype, open(hp, "w", encoding="utf-8"), ensure_ascii=False)
+            hrep = json.loads(run(["check", "--draft", hp, "--strict"], expect_rc=0))
+            assert hrep["all_passed"] is True and any(w["code"] == "hype_opener_detected" for w in hrep["warnings"]), (lang, hrep)
 
-        # 10. finalize keeps status='success' even with unseen contract key (coerced to []), exports .md and .bib, validate passes
+        # 12. finalize keeps status='success' even with unseen contract key, exports .md and @inproceedings .bib, declares artifacts[], validate passes
         run(["finalize", "--case", case_p, "--draft", good_p, "--qa", qa_p, "--out", res_p])
         fin = json.load(open(res_p, encoding="utf-8"))
         assert fin["status"] == "success" and fin["case_status"] == "complete" and fin["zzz_unseen"] == []
+        assert isinstance(fin.get("artifacts"), list) and len(fin["artifacts"]) == 3
+        bib_txt = open(os.path.join(td, "out", "references.bib"), encoding="utf-8").read()
+        assert "@inproceedings{ref1," in bib_txt, bib_txt
         assert os.path.exists(os.path.join(td, "out", "intro_and_related_work.md"))
-        assert os.path.exists(os.path.join(td, "out", "references.bib"))
         run(["validate", "--case", case_p, "--result", res_p])
 
-        # 11. Refused status handling
+        # 13. Refused status handling
         ref_p = os.path.join(td, "ref", "result.json")
         run(["finalize", "--case", case_p, "--status", "refused", "--reason", "Missing source draft", "--out", ref_p])
         assert json.load(open(ref_p, encoding="utf-8"))["status"] == "refused"
         run(["validate", "--case", case_p, "--result", ref_p])
 
-        # 12. examples/result.example.json schema sync guard
+        # 14. examples/result.example.json schema sync guard & GITHUB_URL.txt has no UTF-8 BOM
+        gh_p = os.path.join(os.path.dirname(SCRIPTS), "GITHUB_URL.txt")
+        if os.path.exists(gh_p):
+            assert open(gh_p, "rb").read().startswith(b"https://"), "GITHUB_URL.txt must not start with UTF-8 BOM"
         ex_p = os.path.join(os.path.dirname(SCRIPTS), "examples", "result.example.json")
         if os.path.exists(ex_p):
             ex_d = json.load(open(ex_p, encoding="utf-8"))
-            assert "_example_notice" in ex_d and ex_d["status"] == "success"
+            assert "_example_notice" in ex_d and ex_d["status"] == "success" and len(ex_d.get("artifacts", [])) == 3
             assert {c["name"] for c in ex_d["verification"]["checks"]} == {c["name"] for c in fin["verification"]["checks"]}
 
-    print("ALL 12 INTRO-WRITING REGRESSION & ADVERSARIAL SUITES PASSED!")
+    print("ALL 14 INTRO-WRITING REGRESSION & ADVERSARIAL SUITES PASSED!")
     return 0
 
 

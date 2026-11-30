@@ -37,6 +37,7 @@ python3 "$SKILL_DIR/scripts/intro_tool.py" init --case /input/case.json --out /a
 ```json
 {
   "title": "论文标题或章节主题",
+  "sources": ["输入底稿或文献文件名"],
   "style": "ieee | gbt7714 | apa",
   "introduction": "完整引言正文（含规范文内引用，如 [1] 或 \\cite{key}）",
   "related_work": "按主题/方法分组比较的相关工作正文",
@@ -72,7 +73,7 @@ python3 "$SKILL_DIR/scripts/intro_tool.py" init --case /input/case.json --out /a
 ```bash
 python3 "$SKILL_DIR/scripts/intro_tool.py" check --draft /app/work/draft.json --brief /app/work/case_brief.json --out /app/work/qa_report.json --strict
 ```
-- 硬错误（`rc=1`）：`placeholder_found`、`empty_section`、`dangling_citation`、`fabricated_doi`、`empty_evidence` —— 必须修正后重跑至 `rc=0`。
+- 硬错误（`rc=1`）：`placeholder_found`、`empty_section`、`dangling_citation`、`malformed_doi`、`missing_contribution_grounding`、`empty_evidence` —— 必须修正后重跑至 `rc=0`。
 - 软告警（`warnings[]`，`rc=0` 不阻断）：`hype_opener_detected`、`chronological_listing_risk`、`gap_unlinked` —— 按需优化表达或保留在 `uncertainty[]`。
 
 ### Step 4：装配终版 `result.json` 与可编辑文稿并校验
