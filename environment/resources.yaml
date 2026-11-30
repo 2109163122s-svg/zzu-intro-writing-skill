@@ -1,0 +1,16 @@
+name: weekly-skill-intro-writing
+version: 1.0.0
+challenge: product-arena-04-4b82ad21
+entry_skill: SKILL.md
+runtime:
+  python: python3
+  packages: []
+  system_tools: []
+files:
+  - SKILL.md
+  - README.md
+  - GITHUB_URL.txt
+  - environment/resources.yaml
+  - scripts/intro_tool.py
+  - scripts/selftest.py
+  - examples/result.example.json
