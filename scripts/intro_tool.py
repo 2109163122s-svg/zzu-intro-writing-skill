@@ -27,7 +27,7 @@ HYPE_OPENER_RE = re.compile(
     r"(近年来[^。]{0,40}(?:受到|引起|引发)[^。]{0,12}关注"
     r"|随着[^。]{0,40}(?:快速|迅速|蓬勃)[^。]{0,8}发展"
     r"|\b(?:in recent years|recently|nowadays)\b[^.]{0,90}"
-    r"\b(?:attracted|drawn|received|widespread attention|much attention|growing attention|significant attention)\b)",
+    r"\b(?:attracted|drawn|received[^.]{0,20}attention|widespread attention|much attention|growing attention|significant attention)\b)",
     re.I,
 )
 
@@ -350,6 +350,8 @@ def cmd_finalize(case_path: str, draft_path: str | None, qa_path: str | None, st
     qa = load_json(qa_path) if qa_path and os.path.exists(qa_path) else None
 
     blocked_status = status_arg if status_arg in ("refused", "undeterminable", "failed") else None
+    if qa is None and blocked_status is None and draft:
+        qa = run_checks(draft)
     qa_passed = bool(qa and qa.get("all_passed") is True)
     has_prose = bool((draft.get("introduction") or "").strip() and (draft.get("related_work") or "").strip())
 
@@ -409,7 +411,7 @@ def cmd_finalize(case_path: str, draft_path: str | None, qa_path: str | None, st
         "text": md_text,
         "draft": md_text,
         "summary": res["research_gap"] or res["status_reason"],
-        "notes": res["research_gap"] or "; ".join(c.get("statement", "") for c in res["contributions"] if isinstance(c, dict)) or res["status_reason"],
+        "notes": "; ".join(str(x) for x in res["uncertainty"]) if res["uncertainty"] else "",
         "answer": md_text,
     }
     for k, t in extract_contract_fields(case).items():

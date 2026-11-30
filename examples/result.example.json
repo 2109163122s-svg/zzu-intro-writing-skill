@@ -1,5 +1,5 @@
 {
-  "_example_notice": "EXAMPLE ONLY: Illustrative synthetic output for intro-example-01. Never treat example values as facts for a new case.",
+  "_example_notice": "EXAMPLE ONLY: Illustrative synthetic output for intro-example-01 (demonstrates warn state on hype_opener_detected). Never treat example values as facts for a new case.",
   "case_id": "intro-example-01",
   "status": "success",
   "parse_status": "ok",
@@ -10,7 +10,7 @@
   "sources": [
     "experiment_notes.md"
   ],
-  "introduction": "Tabular predictors deployed in clinical workflows suffer severe calibration degradation under covariate shift [1].",
+  "introduction": "In recent years, tabular predictors have attracted widespread attention in clinical workflows, yet calibration under covariate shift remains brittle [1].",
   "related_work": "Existing approaches split into tree ensembles [1], which remain strong on clean splits, and neural tabular architectures [2], which require heavy regularization.",
   "literature_groups": [
     {
@@ -74,7 +74,9 @@
     }
   ],
   "not_reported": [],
-  "uncertainty": [],
+  "uncertainty": [
+    "Introduction opens with generic hype phrase; prefer concrete scientific bottleneck"
+  ],
   "conflicts": [],
   "artifacts": [
     {
@@ -94,7 +96,7 @@
     }
   ],
   "qa_summary": {
-    "intro_chars": 114,
+    "intro_chars": 153,
     "related_work_chars": 161,
     "literature_groups_count": 2,
     "contributions_count": 1,
@@ -118,7 +120,7 @@
       },
       {
         "name": "rhetoric_and_grouping",
-        "status": "pass"
+        "status": "warn"
       },
       {
         "name": "zero_placeholders",
@@ -126,5 +128,5 @@
       }
     ]
   },
-  "notes": "Prior work evaluates clean-split accuracy in isolation and leaves post-hoc calibration under feature corruption unaddressed [1,2]."
+  "notes": "Introduction opens with generic hype phrase; prefer concrete scientific bottleneck"
 }

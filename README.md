@@ -9,7 +9,7 @@
 ## 目录结构
 - `SKILL.md`：4 步工作流、写作铁律与异常处置手册
 - `scripts/intro_tool.py`：一体化确定性工具（`inspect` / `init` / `check` / `finalize` / `validate`），零第三方依赖，导出 `result.json`（含 `artifacts[]`）、`intro_and_related_work.md` 与 `references.bib`（自动识别 `@inproceedings`）
-- `scripts/selftest.py`：14 项回归与对抗测试套件
+- `scripts/selftest.py`：16 项回归与对抗测试套件
 - `examples/result.example.json`：带 `_example_notice` 的合成输出示例
 
 ## 快速本地验证

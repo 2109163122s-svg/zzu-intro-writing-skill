@@ -130,7 +130,22 @@ def main() -> int:
             assert "_example_notice" in ex_d and ex_d["status"] == "success" and len(ex_d.get("artifacts", [])) == 3
             assert {c["name"] for c in ex_d["verification"]["checks"]} == {c["name"] for c in fin["verification"]["checks"]}
 
-    print("ALL 14 INTRO-WRITING REGRESSION & ADVERSARIAL SUITES PASSED!")
+        # 15. finalize WITHOUT --qa runs internal check (no fail-open on bad draft)
+        bad_ev_p = os.path.join(td, "bad_empty_ev.json")
+        noqa_res_p = os.path.join(td, "noqa_out", "result.json")
+        run(["finalize", "--case", case_p, "--draft", bad_ev_p, "--out", noqa_res_p])
+        noqa_d = json.load(open(noqa_res_p, encoding="utf-8"))
+        assert noqa_d["status"] == "partial" and noqa_d["case_status"] == "incomplete", noqa_d
+
+        # 16. Legitimate 'received' (e.g. IRB approval) does NOT trigger false-positive hype warning
+        irb = copy.deepcopy(good)
+        irb["introduction"] = "Recently, we received institutional review board approval and enrolled 40 patients [1]."
+        irb_p = os.path.join(td, "irb.json")
+        json.dump(irb, open(irb_p, "w", encoding="utf-8"))
+        irb_rep = json.loads(run(["check", "--draft", irb_p, "--strict"], expect_rc=0))
+        assert irb_rep["warning_count"] == 0, irb_rep["warnings"]
+
+    print("ALL 16 INTRO-WRITING REGRESSION & ADVERSARIAL SUITES PASSED!")
     return 0
 
 
